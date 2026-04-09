@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: monster-hub-backend
+    env: node
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: SMM_API_KEY
+        sync: false
+      - key: SMM_API_URL
+        value: https://justanotherpanel.com/api/v2
+      - key: BTC_WALLET_ADDRESS
+        sync: false
+    disk:
+      name: sqlite-data
+      mountPath: /data
+      sizeGB: 1
