@@ -1,46 +1,94 @@
 import React from 'react';
-import { Routes, Route, NavLink } from 'react-router-dom';
-import { ShieldAlert, TrendingUp, UserCircle, Skull } from 'lucide-react';
-import IntelCore from './pages/IntelCore';
+import { Routes, Route, NavLink, useLocation } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  ShieldAlert,
+  TrendingUp,
+  BarChart2,
+  UserCircle,
+  Zap,
+} from 'lucide-react';
+import Dashboard    from './pages/Dashboard';
+import IntelCore    from './pages/IntelCore';
 import GrowthEngine from './pages/GrowthEngine';
-import Auth from './pages/Auth';
+import Auth         from './pages/Auth';
+import './index.css';
 
-function App() {
+const NAV = [
+  { to: '/',          label: 'Dashboard',      icon: LayoutDashboard, end: true },
+  { to: '/osint',     label: 'Intel Core',     icon: ShieldAlert },
+  { to: '/growth',    label: 'Growth Engine',  icon: TrendingUp },
+  { to: '/auth',      label: 'Identity Gate',  icon: UserCircle },
+];
+
+const PAGE_TITLES: Record<string, string> = {
+  '/':           'Command Center',
+  '/osint':      'OSINT Intelligence Core',
+  '/growth':     'Growth Engine',
+  '/analytics':  'Analytics Radar',
+  '/auth':       'Identity Gate',
+};
+
+export default function App() {
+  const location = useLocation();
+  const title = PAGE_TITLES[location.pathname] ?? 'MonsterHub';
+
   return (
-    <div className="app-container">
+    <div className="app-shell">
+      {/* ── Sidebar ─────────────────────────────────── */}
       <aside className="sidebar">
-        <div className="sidebar-logo">
-          <h1><span className="title-gradient">Monster</span>Hub</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '4px' }}>Trinity Protocol v2.0</p>
+        <div className="sidebar-header">
+          <div className="logo-mark">
+            <div className="logo-icon">M</div>
+            <span className="logo-text">MonsterHub</span>
+          </div>
+          <div className="logo-sub">Trinity Protocol v3.0</div>
         </div>
-        
+
         <nav className="sidebar-nav">
-          <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
-            <ShieldAlert /> OSINT Core
-          </NavLink>
-          <NavLink to="/growth" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            <TrendingUp /> Growth Engine
-          </NavLink>
-          <NavLink to="/auth" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            <UserCircle /> Authenticate
-          </NavLink>
+          <span className="nav-section-label">Navigation</span>
+          {NAV.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+            >
+              <Icon size={18} />
+              {label}
+            </NavLink>
+          ))}
         </nav>
 
-        <div style={{ marginTop: 'auto', padding: '1rem', borderTop: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '1rem', color: 'var(--text-muted)' }}>
-           <Skull size={20} color="var(--secondary)" />
-           <span style={{ fontSize: '0.85rem' }}>System Operational</span>
+        <div className="sidebar-footer">
+          <div className="system-status">
+            <span className="live-dot" />
+            <span>All Systems Operational</span>
+          </div>
         </div>
       </aside>
 
-      <main className="main-content">
-        <Routes>
-          <Route path="/" element={<IntelCore />} />
-          <Route path="/growth" element={<GrowthEngine />} />
-          <Route path="/auth" element={<Auth />} />
-        </Routes>
-      </main>
+      {/* ── Main ────────────────────────────────────── */}
+      <div className="main">
+        <header className="topbar">
+          <span className="topbar-title">{title}</span>
+          <div className="topbar-actions">
+            <span className="topbar-badge">
+              <Zap size={11} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 3 }} />
+              Live
+            </span>
+          </div>
+        </header>
+
+        <main className="page-content">
+          <Routes>
+            <Route path="/"           element={<Dashboard />} />
+            <Route path="/osint"      element={<IntelCore />} />
+            <Route path="/growth"     element={<GrowthEngine />} />
+            <Route path="/auth"       element={<Auth />} />
+          </Routes>
+        </main>
+      </div>
     </div>
   );
 }
-
-export default App;

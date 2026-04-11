@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingCart, CheckCircle, Bitcoin, ShieldAlert, ArrowLeft, Activity } from 'lucide-react';
+import {
+  ShoppingCart, CheckCircle2, Bitcoin, ShieldAlert,
+  ArrowLeft, Activity, Loader2, Copy, CheckCheck, Zap,
+} from 'lucide-react';
 
 interface Order {
   id: number;
@@ -10,189 +13,276 @@ interface Order {
   price_usd: number;
 }
 
+const PRICING: Record<string, number> = {
+  'Instagram Followers': 12.50,
+  'Instagram Likes':     5.00,
+  'Instagram Views':     4.00,
+  'TikTok Views':        2.50,
+  'TikTok Followers':    15.00,
+  'TikTok Likes':        4.50,
+  'YouTube Views':       10.00,
+  'YouTube Likes':       7.50,
+  'YouTube Subscribers': 60.00,
+  'Twitter Followers':   22.50,
+  'Spotify Plays':       3.00,
+};
+
+function CopyAddress({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="btc-box flex-between" style={{ gap: '1rem' }}>
+      <span style={{ flex: 1, wordBreak: 'break-all', fontSize: '0.82rem' }}>{address}</span>
+      <button
+        className="copy-btn"
+        style={{ flexShrink: 0 }}
+        onClick={() => { navigator.clipboard.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
+      >
+        {copied ? <><CheckCheck size={11} /> Copied</> : <><Copy size={11} /> Copy</>}
+      </button>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const paid = status === 'Paid & Delivered';
+  const pending = status.toLowerCase().includes('pending') || status.toLowerCase().includes('await');
+  return (
+    <span className={`badge ${paid ? 'badge-green' : pending ? 'badge-gold' : 'badge-purple'}`}>
+      {paid ? <CheckCircle2 size={10} /> : pending ? <Loader2 size={10} /> : <Activity size={10} />}
+      {status}
+    </span>
+  );
+}
+
 export default function GrowthEngine() {
   const [service, setService] = useState('Instagram Followers');
   const [targetUrl, setTargetUrl] = useState('');
   const [quantity, setQuantity] = useState(1000);
   const [email, setEmail] = useState('');
-  
-  const [checkoutData, setCheckoutData] = useState<{orderId: number, btcAddress: string, amountUsd: number, expectedBtc: number} | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const [checkoutData, setCheckoutData] = useState<{
+    orderId: number; btcAddress: string; amountUsd: number; expectedBtc: number;
+  } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
 
-  const pricingRates: Record<string, number> = {
-    'Instagram Followers': 2.50,
-    'Instagram Likes': 1.00,
-    'TikTok Views': 0.50,
-    'TikTok Followers': 3.00,
-    'YouTube Views': 2.00,
-    'YouTube Likes': 1.50,
-    'YouTube Subscribers': 12.00
-  };
-
-  const currentPrice = (quantity / 1000) * pricingRates[service];
+  const rate = PRICING[service] ?? 1;
+  const currentPrice = (quantity / 1000) * rate;
 
   const fetchOrders = async () => {
     try {
       const res = await fetch('http://localhost:5000/api/orders');
       if (res.ok) setOrders(await res.json());
-    } catch (e) {
-      console.log('Failed to fetch orders');
-    }
+    } catch { /* backend offline */ }
   };
 
   useEffect(() => {
     fetchOrders();
-    const interval = setInterval(fetchOrders, 15000);
-    return () => clearInterval(interval);
+    const iv = setInterval(fetchOrders, 15000);
+    return () => clearInterval(iv);
   }, []);
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetUrl || quantity <= 0) {
-      alert("Please fill in valid URL and Quantity.");
-      return;
-    }
-    
+    if (!targetUrl || quantity < 100) return;
+    setLoading(true);
     try {
-      const response = await fetch('http://localhost:5000/api/order/crypto', {
+      const res = await fetch('http://localhost:5000/api/order/crypto', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          email, 
-          service, 
-          link: targetUrl, 
-          quantity, 
-          price_usd: currentPrice 
-        })
+        body: JSON.stringify({ email, service, link: targetUrl, quantity, price_usd: currentPrice }),
       });
-      const data = await response.json();
-      if (response.ok) {
-        setCheckoutData({
-          orderId: data.orderId,
-          btcAddress: data.btcAddress,
-          amountUsd: currentPrice,
-          expectedBtc: data.expectedBtc
-        });
+      const data = await res.json();
+      if (res.ok) {
+        setCheckoutData({ orderId: data.orderId, btcAddress: data.btcAddress, amountUsd: currentPrice, expectedBtc: data.expectedBtc });
         fetchOrders();
-      } else {
-        alert(data.error);
-      }
-    } catch (err) {
-      alert('Order generation failed.');
-    }
+      } else alert(data.error);
+    } catch { alert('Order generation failed — backend offline?'); }
+    finally { setLoading(false); }
   };
 
+  /* ── BTC Checkout Screen ──────────────────────────── */
   if (checkoutData) {
     return (
-      <div className="animate-slide">
-        <div className="card" style={{ maxWidth: '600px', margin: '0 auto', textAlign: 'center', border: '1px solid var(--primary)' }}>
-          <Bitcoin size={64} color="#f7931a" style={{ margin: '0 auto 1rem' }} />
-          <h2 style={{ marginBottom: '0.5rem' }}>Awaiting BTC Payment</h2>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>Order #{checkoutData.orderId} is locked. System actively scanning blockchain.</p>
-          
-          <div style={{ background: 'rgba(0,0,0,0.4)', padding: '2rem', borderRadius: '8px', marginBottom: '2rem' }}>
-            <h3 style={{ fontSize: '2.5rem', fontWeight: 900, color: '#f7931a', marginBottom: '0.5rem' }}>
-              {checkoutData.expectedBtc} <span style={{ fontSize: '1.2rem', color: 'var(--text-muted)' }}>BTC</span>
-            </h3>
-            <p style={{ color: 'var(--primary)', marginBottom: '1.5rem' }}>(${checkoutData.amountUsd.toFixed(2)} USD Equivalent)</p>
-            
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '0.5rem' }}>Send EXACTLY the amount above to:</p>
-            <div style={{ background: 'var(--bg-dark)', padding: '1rem', borderRadius: '4px', border: '1px dashed var(--border-color)', userSelect: 'all', fontSize: '1.2rem', color: 'var(--primary)', letterSpacing: '1px', wordBreak: 'break-all' }}>
-              {checkoutData.btcAddress}
+      <div className="animate-up" style={{ maxWidth: 600, margin: '0 auto' }}>
+        <div className="card card-primary" style={{ textAlign: 'center', padding: '3rem 2rem' }}>
+          <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'rgba(247,147,26,0.12)', border: '2px solid rgba(247,147,26,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+            <Bitcoin size={36} color="#f7931a" />
+          </div>
+          <h2 className="heading-lg mb-sm" style={{ color: '#f7931a' }}>Awaiting BTC Payment</h2>
+          <p className="muted small mb-xl">Order #{checkoutData.orderId} locked — blockchain scanning active</p>
+
+          <div className="card" style={{ background: 'rgba(0,0,0,0.4)', marginBottom: '1.5rem', textAlign: 'left' }}>
+            <div className="text-center mb-lg">
+              <div style={{ fontFamily: 'Orbitron', fontSize: '2.8rem', fontWeight: 900, color: '#f7931a', lineHeight: 1 }}>
+                {checkoutData.expectedBtc}
+              </div>
+              <div className="small muted mt-sm">BTC · (${checkoutData.amountUsd.toFixed(2)} USD)</div>
             </div>
-            
-            <div style={{ marginTop: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
-               <ShieldAlert size={16} /> <span>Delivery executes automatically upon 1 confirmation.</span>
+
+            <div className="field-label mb-sm">Send exactly to this address:</div>
+            <CopyAddress address={checkoutData.btcAddress} />
+
+            <div className="flex gap-sm mt-md" style={{ marginTop: '1rem' }}>
+              <a href={`bitcoin:${checkoutData.btcAddress}?amount=${checkoutData.expectedBtc}`} className="btn btn-primary" style={{ flex: 1, padding: '1rem', fontSize: '1rem' }}>
+                Open Bitcoin App
+              </a>
+              <a href={`https://buy.moonpay.com?currencyCode=btc&walletAddress=${checkoutData.btcAddress}`} target="_blank" rel="noreferrer" className="btn btn-secondary" style={{ flex: 1, padding: '1rem', fontSize: '1rem' }}>
+                Buy BTC with Card
+              </a>
             </div>
           </div>
 
-          <button className="btn btn-secondary" onClick={() => setCheckoutData(null)}>
-            <ArrowLeft size={18} /> Return to Dashboard
+          <div className="alert alert-info mb-lg">
+            <ShieldAlert size={15} style={{ flexShrink: 0 }} />
+            <span>Delivery executes automatically upon 1 blockchain confirmation. No action needed.</span>
+          </div>
+
+          <button className="btn btn-ghost" onClick={() => setCheckoutData(null)}>
+            <ArrowLeft size={16} /> Return to Dashboard
           </button>
         </div>
       </div>
     );
   }
 
+  /* ── Main Panel ───────────────────────────────────── */
   return (
-    <div className="animate-slide">
-      <div className="page-header" style={{ marginBottom: '2rem' }}>
-        <h2 className="title-neon">Growth Engine Direct</h2>
-        <p>Premium Social Media Boosting. Direct Automated Crypto Fulfillment Pipeline.</p>
+    <div>
+      <div className="page-hero animate-up">
+        <div className="flex-between">
+          <div>
+            <h2 className="heading-xl gradient-text">Growth Engine</h2>
+            <p className="muted mt-sm">Premium social media boosting · Automated crypto fulfillment pipeline</p>
+          </div>
+          <div className="badge badge-gold">
+            <Zap size={11} />
+            BTC Powered
+          </div>
+        </div>
       </div>
 
-      <div className="grid-2" style={{ alignItems: 'start', marginBottom: '3rem' }}>
-        <div className="card">
-          <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <ShoppingCart size={20} /> Configure Order
-          </h3>
-          
-          <form onSubmit={handleCheckout} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Select Service</label>
-              <select className="input-group input" style={{ width: '100%', background: 'rgba(0,0,0,0.3)', color: 'var(--text-main)', padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '8px' }} value={service} onChange={(e) => setService(e.target.value)}>
-                {Object.keys(pricingRates).map(srv => <option key={srv} value={srv}>{srv}</option>)}
+      <div className="grid-2 gap-xl animate-up delay-1" style={{ alignItems: 'start' }}>
+
+        {/* Order Form */}
+        <div className="card card-glow-primary">
+          <div className="section-title mb-lg">
+            <ShoppingCart size={16} style={{ color: 'var(--primary)' }} />
+            Configure Order
+          </div>
+
+          <form onSubmit={handleCheckout} className="flex-col gap-lg">
+            <div className="field">
+              <label className="field-label">Service</label>
+              <select className="input" value={service} onChange={e => setService(e.target.value)}>
+                {Object.keys(PRICING).map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
 
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Target Profile or Post URL</label>
-              <div className="input-group">
-                <input type="text" placeholder="https://instagram.com/..." value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} required />
+            <div className="field">
+              <label className="field-label">Target Profile / Post URL</label>
+              <input
+                className="input"
+                type="url"
+                placeholder="https://instagram.com/username"
+                value={targetUrl}
+                onChange={e => setTargetUrl(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label">Quantity (min 100)</label>
+              <input
+                className="input"
+                type="number"
+                min={100}
+                step={100}
+                value={quantity}
+                onChange={e => setQuantity(parseInt(e.target.value) || 100)}
+                required
+              />
+              <span className="small muted mt-sm">
+                Rate: ${rate.toFixed(2)} per 1,000 units
+              </span>
+            </div>
+
+            <div className="field">
+              <label className="field-label">Receipt Email (optional)</label>
+              <input
+                className="input"
+                type="email"
+                placeholder="customer@email.com"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+              />
+            </div>
+
+            {/* Price box */}
+            <div className="card card-primary" style={{ padding: '1.25rem' }}>
+              <div className="flex-between">
+                <span className="small muted">Estimated Total</span>
+                <div>
+                  <div className="price-display">${currentPrice.toFixed(2)}</div>
+                  <div className="small muted text-center">paid in BTC</div>
+                </div>
               </div>
             </div>
 
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Quantity</label>
-              <div className="input-group">
-                <input type="number" min="100" step="100" placeholder="Minimum: 100" value={quantity} onChange={(e) => setQuantity(parseInt(e.target.value))} required />
-              </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Rate: ${(pricingRates[service]).toFixed(2)} per 1000 units</p>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Receipt Email (Optional)</label>
-              <div className="input-group">
-                <input type="email" placeholder="customer@mail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-            </div>
-
-            <div style={{ marginTop: '1rem', background: 'rgba(0, 240, 255, 0.05)', padding: '1rem', borderRadius: '8px', border: '1px solid rgba(0, 240, 255, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-               <span style={{ fontSize: '1.2rem' }}>Total Cost:</span>
-               <span style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--primary)', fontFamily: 'Orbitron' }}>${currentPrice.toFixed(2)}</span>
-            </div>
-
-            <button type="submit" className="btn btn-primary" style={{ width: '100%', fontSize: '1.1rem', padding: '1rem' }}>
-              Proceed to Crypto Checkout
+            <button type="submit" className="btn btn-primary w-full btn-lg" disabled={loading}>
+              {loading
+                ? <><span className="scan-ring" style={{ width: 18, height: 18, borderWidth: 2 }} /> Processing...</>
+                : <><Bitcoin size={18} /> Proceed to Crypto Checkout</>
+              }
             </button>
           </form>
         </div>
 
+        {/* Live Orders */}
         <div className="card">
-           <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Activity size={20} /> Live Order Tracking
-          </h3>
-          <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
-            {orders.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>No recent orders in network.</p> : (
-               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                 {orders.map(o => (
-                   <div key={o.id} style={{ background: 'rgba(255,255,255,0.02)', padding: '1rem', borderRadius: '8px', borderLeft: '3px solid var(--secondary)' }}>
-                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                       <span style={{ fontFamily: 'Orbitron', fontWeight: 'bold' }}>#{o.id} - {o.quantity} {o.service}</span>
-                       <span style={{ color: 'var(--primary)' }}>${o.price_usd.toFixed(2)}</span>
-                     </div>
-                     <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', wordBreak: 'break-all', marginBottom: '0.5rem' }}>{o.link}</p>
-                     
-                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(255, 255, 255, 0.1)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.75rem', color: o.status === 'Paid & Delivered' ? '#00ff00' : 'var(--text-muted)' }}>
-                       <CheckCircle size={12} color={o.status === 'Paid & Delivered' ? "#00ff00" : "#f7931a"} /> {o.status}
-                     </div>
-                   </div>
-                 ))}
-               </div>
+          <div className="section-header">
+            <span className="section-title">
+              <Activity size={16} style={{ color: 'var(--primary)' }} />
+              Live Order Tracking
+            </span>
+            <span className="badge badge-green">
+              <span className="live-dot" style={{ width: 6, height: 6 }} />
+              Auto-refresh
+            </span>
+          </div>
+
+          <div style={{ maxHeight: 560, overflowY: 'auto', paddingRight: 4 }}>
+            {orders.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
+                <Activity size={40} style={{ margin: '0 auto 1rem', opacity: 0.3 }} />
+                <p className="small">No orders yet. Configure one to get started.</p>
+              </div>
+            ) : (
+              <div className="flex-col gap-sm">
+                {orders.map(o => (
+                  <div key={o.id} className="order-row">
+                    <div className="flex-between mb-sm">
+                      <span style={{ fontFamily: 'Orbitron', fontSize: '0.75rem', color: 'var(--primary)' }}>
+                        #{o.id}
+                      </span>
+                      <span className="neon-text small">${o.price_usd.toFixed(2)}</span>
+                    </div>
+                    <div className="small" style={{ fontWeight: 600, marginBottom: '0.3rem' }}>
+                      {o.quantity.toLocaleString()} × {o.service}
+                    </div>
+                    <div className="flex-between mt-sm">
+                      <span className="small muted" style={{ maxWidth: '60%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {o.link}
+                      </span>
+                      <StatusBadge status={o.status} />
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>
+
       </div>
     </div>
   );

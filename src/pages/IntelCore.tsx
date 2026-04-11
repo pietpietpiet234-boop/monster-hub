@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
-import { Search, Shield, User, MapPin, ExternalLink, FileWarning, AlertCircle } from 'lucide-react';
+import {
+  Search, Shield, User, MapPin, ExternalLink,
+  FileWarning, AlertCircle, Eye, EyeOff, Copy, CheckCheck,
+  Radar, Globe, Mail, Building2,
+} from 'lucide-react';
 
 interface OsintData {
   email: string;
@@ -11,11 +15,38 @@ interface OsintData {
   socialSignals: { platform: string; url: string }[];
 }
 
+function CopyBtn({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button className="copy-btn" onClick={copy}>
+      {copied ? <><CheckCheck size={11} /> Copied</> : <><Copy size={11} /> Copy</>}
+    </button>
+  );
+}
+
+function DataRow({ label, value, icon: Icon }: { label: string; value: string; icon?: React.ElementType }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', padding: '0.85rem 0', borderBottom: '1px solid var(--border)' }}>
+      <span className="small muted" style={{ textTransform: 'uppercase', letterSpacing: '1px', fontSize: '0.7rem', fontWeight: 600 }}>{label}</span>
+      <div className="flex gap-sm" style={{ alignItems: 'center' }}>
+        {Icon && <Icon size={14} style={{ color: 'var(--primary)', flexShrink: 0 }} />}
+        <span style={{ fontWeight: 500 }}>{value}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function IntelCore() {
   const [email, setEmail] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [data, setData] = useState<OsintData | null>(null);
   const [error, setError] = useState('');
+  const [showRaw, setShowRaw] = useState(false);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,97 +59,181 @@ export default function IntelCore() {
       const response = await fetch('http://localhost:5000/api/osint', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email }),
       });
-
-      if (!response.ok) throw new Error('Query failed');
-      const result = await response.json();
-      setData(result);
+      if (!response.ok) throw new Error('Backend query failed');
+      setData(await response.json());
     } catch (err: any) {
-      setError(err.message || 'Verification Error. Backend down?');
+      setError(err.message || 'Connection failed — is the backend running?');
     } finally {
       setIsSearching(false);
     }
   };
 
   return (
-    <div className="animate-slide">
-      <div className="page-header">
-        <h2 className="title-neon">OSINT Core</h2>
-        <p>Real-time backend intelligence. Extract public footprints via direct API queries.</p>
+    <div>
+      {/* Hero */}
+      <div className="page-hero animate-up">
+        <div className="flex-between">
+          <div>
+            <h2 className="heading-xl gradient-text">Intel Core</h2>
+            <p className="muted mt-sm">Real-time email intelligence · Public footprint extraction · Breach correlation</p>
+          </div>
+          <div className="badge badge-cyan">
+            <Radar size={11} />
+            OSINT Engine v2
+          </div>
+        </div>
       </div>
 
-      <div className="card" style={{ marginBottom: '3rem' }}>
-        <form onSubmit={handleSearch} style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <div className="input-group" style={{ flex: 1 }}>
-            <input 
-              type="email" 
-              placeholder="Target Email Address (e.g. username@gmail.com)" 
+      {/* Search */}
+      <div className="card card-primary card-glow-primary animate-up delay-1 mb-xl">
+        <form onSubmit={handleSearch} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end' }}>
+          <div className="field" style={{ flex: 1 }}>
+            <label className="field-label">
+              <Mail size={11} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />
+              Target Email Address
+            </label>
+            <input
+              className="input"
+              type="email"
+              placeholder="username@domain.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={e => setEmail(e.target.value)}
               disabled={isSearching}
+              required
             />
           </div>
-          <button type="submit" className="btn btn-primary" disabled={isSearching}>
-            {isSearching ? 'Extracting...' : <><Search size={18} /> Deep Scan</>}
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={isSearching}
+            style={{ height: '44px', minWidth: '140px' }}
+          >
+            {isSearching
+              ? <><span className="scan-ring" style={{ width: 18, height: 18, borderWidth: 2 }} /> Scanning...</>
+              : <><Search size={16} /> Deep Scan</>
+            }
           </button>
         </form>
-        {error && <div style={{ color: 'var(--secondary)', marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><AlertCircle size={16} /> {error}</div>}
+
+        {error && (
+          <div className="alert alert-danger mt-md">
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>{error}</span>
+          </div>
+        )}
       </div>
 
+      {/* Scanning state */}
       {isSearching && (
-        <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--primary)' }}>
-          <Shield className="animate-slide" size={48} style={{ margin: '0 auto 1rem', animation: 'pulseGlow 1s infinite' }} />
-          <h3>Correlating Public Signals from Live Networks...</h3>
+        <div className="card animate-up" style={{ textAlign: 'center', padding: '4rem 2rem' }}>
+          <div className="scan-ring" style={{ width: 80, height: 80, marginBottom: '1.5rem' }} />
+          <h3 className="heading-md neon-text mb-sm">Correlating Public Signals</h3>
+          <p className="muted small">Querying breach databases · Resolving domain · Mapping social footprint...</p>
         </div>
       )}
 
+      {/* Results */}
       {data && !isSearching && (
-        <div className="grid-2 animate-slide">
-          <div className="card">
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem' }}>
-              <User size={20} color="var(--primary)" /> Profile Correlation
-            </h3>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1.5rem' }}>
-              <img src={data.avatarUrl} alt="Avatar" style={{ width: '80px', height: '80px', borderRadius: '8px', border: '2px solid var(--border-color)' }} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1 }}>
-                <div>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Resolved Name</p>
-                  <p style={{ fontSize: '1.1rem', fontWeight: 600 }}>{data.name}</p>
+        <div className="animate-up">
+          {/* Profile header */}
+          <div className="card card-primary mb-lg">
+            <div className="flex gap-lg" style={{ alignItems: 'flex-start' }}>
+              <img
+                src={data.avatarUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${data.email}`}
+                alt="Avatar"
+                style={{ width: 70, height: 70, borderRadius: 12, border: '2px solid rgba(0,240,255,0.3)', background: '#111', flexShrink: 0 }}
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="flex-between mb-sm">
+                  <h3 className="heading-md">{data.name || 'Unknown Identity'}</h3>
+                  <div className="flex gap-sm">
+                    <span className={`badge ${data.breaches > 0 ? 'badge-red' : 'badge-green'}`}>
+                      <FileWarning size={10} />
+                      {data.breaches} Breach{data.breaches !== 1 ? 'es' : ''}
+                    </span>
+                    <CopyBtn text={data.email} />
+                  </div>
                 </div>
-                <div>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Location / Origin</p>
-                  <p style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><MapPin size={14} /> {data.location}</p>
-                </div>
-                <div>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Host Domain</p>
-                  <p>{data.domain}</p>
+                <div className="flex gap-md flex-wrap" style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>
+                  <span><Mail size={12} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />{data.email}</span>
+                  {data.location && <span><MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />{data.location}</span>}
+                  {data.domain && <span><Globe size={12} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />{data.domain}</span>}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="grid-2">
-            <div className="card" style={{ border: '1px solid rgba(255, 0, 60, 0.4)', background: 'linear-gradient(135deg, rgba(255,0,60,0.1), transparent)' }}>
-              <FileWarning size={32} color="var(--secondary)" style={{ marginBottom: '1rem' }} />
-              <h4 style={{ marginBottom: '0.5rem', color: 'var(--secondary)' }}>Breach Exposure</h4>
-              <p style={{ fontSize: '2rem', fontWeight: 700 }}>{data.breaches}</p>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Known data breaches</p>
-            </div>
-            
+          <div className="grid-2 gap-lg">
+            {/* Identity Data */}
             <div className="card">
-              <ExternalLink size={32} color="var(--primary)" style={{ marginBottom: '1rem' }} />
-              <h4 style={{ marginBottom: '0.5rem' }}>Social Networks</h4>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {data.socialSignals.length > 0 ? data.socialSignals.map((s, i) => (
-                  <li key={i}>
-                     <a href={s.url} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>{s.platform} Profile Linked</a>
-                  </li>
-                )) : (
-                  <li>No exact exact social profiles matched.</li>
-                )}
-              </ul>
+              <div className="section-title mb-md">
+                <User size={16} style={{ color: 'var(--primary)' }} />
+                Profile Correlation
+              </div>
+              <DataRow label="Resolved Name"   value={data.name     || 'N/A'} icon={User} />
+              <DataRow label="Location / Origin" value={data.location || 'Unknown'} icon={MapPin} />
+              <DataRow label="Host Domain"     value={data.domain   || 'N/A'} icon={Building2} />
+              <DataRow label="Email Address"   value={data.email}              icon={Mail} />
             </div>
+
+            {/* Right column */}
+            <div className="flex-col gap-lg">
+              {/* Breach card */}
+              <div className={`card ${data.breaches > 0 ? 'card-danger card-glow-danger' : 'card-green'}`}>
+                <div className="section-title mb-md">
+                  <FileWarning size={16} style={{ color: data.breaches > 0 ? 'var(--secondary)' : 'var(--green)' }} />
+                  Breach Exposure
+                </div>
+                <div style={{ fontSize: '3rem', fontFamily: 'Orbitron', fontWeight: 900, color: data.breaches > 0 ? 'var(--secondary)' : 'var(--green)' }}>
+                  {data.breaches}
+                </div>
+                <p className="small muted mt-sm">Known data breaches detected across monitored databases</p>
+              </div>
+
+              {/* Social signals */}
+              <div className="card">
+                <div className="section-title mb-md">
+                  <ExternalLink size={16} style={{ color: 'var(--accent)' }} />
+                  Social Signals ({data.socialSignals.length})
+                </div>
+                {data.socialSignals.length > 0 ? (
+                  <div className="flex-col gap-sm">
+                    {data.socialSignals.map((s, i) => (
+                      <a
+                        key={i}
+                        href={s.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="badge badge-purple"
+                        style={{ width: 'fit-content', textDecoration: 'none' }}
+                      >
+                        <ExternalLink size={10} />
+                        {s.platform}
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="small muted">No confirmed social profiles matched.</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Raw toggle */}
+          <div className="mt-lg">
+            <button className="btn btn-ghost btn-sm" onClick={() => setShowRaw(v => !v)}>
+              {showRaw ? <EyeOff size={14} /> : <Eye size={14} />}
+              {showRaw ? 'Hide' : 'Show'} Raw Data
+            </button>
+            {showRaw && (
+              <div className="card mt-sm" style={{ background: 'rgba(0,0,0,0.5)' }}>
+                <pre className="small" style={{ color: 'var(--primary)', overflowX: 'auto', lineHeight: 1.6 }}>
+                  {JSON.stringify(data, null, 2)}
+                </pre>
+              </div>
+            )}
           </div>
         </div>
       )}
