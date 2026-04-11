@@ -69,9 +69,11 @@ export default function GrowthEngine() {
   const rate = PRICING[service] ?? 1;
   const currentPrice = (quantity / 1000) * rate;
 
+  const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
   const fetchOrders = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/orders');
+      const res = await fetch(`${API_BASE}/api/orders`);
       if (res.ok) setOrders(await res.json());
     } catch { /* backend offline */ }
   };
@@ -87,7 +89,7 @@ export default function GrowthEngine() {
     if (!targetUrl || quantity < 100) return;
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5000/api/order/crypto', {
+      const res = await fetch(`${API_BASE}/api/order/crypto`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, service, link: targetUrl, quantity, price_usd: currentPrice }),
